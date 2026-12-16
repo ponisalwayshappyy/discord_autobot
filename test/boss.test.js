@@ -9,11 +9,11 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'boss-'));
 const outLine = (o) => `${JSON.stringify(o)}\n`;
 const quiet = { error() {} };
 
-test('parseBossCommand: !boss prefix anywhere, plain text only in the boss channel', () => {
-  assert.equal(parseBossCommand('!boss เช็ค session ที่ค้าง'), 'เช็ค session ที่ค้าง');
-  assert.equal(parseBossCommand('  !BOSS   hello '), 'hello');
-  assert.equal(parseBossCommand('!boss'), '');
-  assert.equal(parseBossCommand('!bossy hi'), null);
+test('parseBossCommand: !bigdaddy prefix anywhere, plain text only in the boss channel', () => {
+  assert.equal(parseBossCommand('!bigdaddy เช็ค session ที่ค้าง'), 'เช็ค session ที่ค้าง');
+  assert.equal(parseBossCommand('  !BIGDADDY   hello '), 'hello');
+  assert.equal(parseBossCommand('!bigdaddy'), '');
+  assert.equal(parseBossCommand('!bigdaddyy hi'), null);
   assert.equal(parseBossCommand('tttc-ocr-lcmd: แก้บั๊ก'), null);
   assert.equal(parseBossCommand('สรุปงานวันนี้', { inBossChannel: true }), 'สรุปงานวันนี้');
   assert.equal(parseBossCommand('!help', { inBossChannel: true }), null);

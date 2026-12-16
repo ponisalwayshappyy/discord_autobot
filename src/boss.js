@@ -1,14 +1,14 @@
 // Bridge to the "พ่อใหญ่" session in Claude Desktop through plain files (format: $BOSS_DIR/README.md).
-//   inbox.jsonl   we append the owner's `!boss ...` commands; พ่อใหญ่ reads them (it owns inbox.cursor)
+//   inbox.jsonl   we append the owner's `!bigdaddy ...` commands; พ่อใหญ่ reads them (it owns inbox.cursor)
 //   outbox.jsonl  พ่อใหญ่ appends messages for the owner; we post them to Discord (we own outbox.cursor)
 // Nothing here runs through the bot's own Agent SDK.
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PREFIX = /^!boss(?:\s+|$)/i;
+const PREFIX = /^!bigdaddy(?:\s+|$)/i;
 
 // Returns the command text for พ่อใหญ่, or null when the message is not meant for it.
-// In the boss channel every message counts; elsewhere only `!boss <text>`.
+// In the boss channel every message counts; elsewhere only `!bigdaddy <text>`.
 export function parseBossCommand(content, { inBossChannel = false } = {}) {
   const text = String(content || '').trim();
   if (PREFIX.test(text)) return text.replace(PREFIX, '').trim();

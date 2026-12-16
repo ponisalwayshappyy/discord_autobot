@@ -35,7 +35,7 @@ export const config = {
 
   // File bridge to the "พ่อใหญ่" session in Claude Desktop (format: $BOSS_DIR/README.md).
   bossDir: process.env.BOSS_DIR || path.join(os.homedir(), '.claude', 'boss'),
-  // Optional channel where every owner message goes to พ่อใหญ่ (no `!boss` needed); replies without a
+  // Optional channel where every owner message goes to พ่อใหญ่ (no `!bigdaddy` needed); replies without a
   // known origin land there too. Empty = they go to the owner's DM.
   bossChannelId: process.env.BOSS_CHANNEL_ID || '',
   bossPollSec: num('BOSS_POLL_SEC', 20),
