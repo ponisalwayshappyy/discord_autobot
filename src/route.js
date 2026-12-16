@@ -1,5 +1,5 @@
 // Decides what a Discord message means. The bot is a relay, it never runs work itself:
-//   - anyone else @mentioning the bot in the server → notify the owner by DM
+//   - anyone else @mentioning the bot in the server → notify the owner by DM (index.js also queues it for พ่อใหญ่)
 //   - the owner's DMs, `!boss <text>`, or the owner @mentioning the bot → a command for พ่อใหญ่
 // Everything else is ignored, so team chat in shared channels is untouched.
 import { parseBossCommand } from './boss.js';

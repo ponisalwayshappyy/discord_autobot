@@ -132,7 +132,12 @@ client.on('messageCreate', async (message) => {
     });
     if (route.kind === 'ignore') return;
     if (route.kind === 'help') return void (await message.reply(HELP));
-    if (route.kind === 'notify') return void (await notifyOwner(message, route.text));
+    if (route.kind === 'notify') {
+      await notifyOwner(message, route.text);
+      // Someone else's tag is a request for พ่อใหญ่ too, clearly marked as not from the owner.
+      const who = message.member?.displayName || message.author.globalName || message.author.username;
+      return void (await forwardToBoss(message, `[แท็กจาก ${who} (ไม่ใช่เจ้าของ) ใน #${message.channel?.name || message.channelId}]\n${route.text}`));
+    }
     if (route.kind === 'boss') return void (await forwardToBoss(message, route.text));
   } catch (err) {
     console.error('messageCreate failed:', err);
