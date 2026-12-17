@@ -68,7 +68,9 @@ function startBossBridge() {
     dir: config.bossDir,
     intervalMs: config.bossPollSec * 1000,
     post: async (entry) => {
-      const target = (entry.reply_to && loadRoutes().byInboxId[entry.reply_to]) || config.bossChannelId;
+      // channel_id lets พ่อใหญ่ reply to any message it was shown (e.g. a teammate's handoff
+      // that tagged the owner), not only to lines that came through the inbox.
+      const target = (entry.reply_to && (entry.channel_id || loadRoutes().byInboxId[entry.reply_to])) || config.bossChannelId;
       const ch = target ? await client.channels.fetch(target) : await ownerDM();
       const msg = formatOutbox(entry, config.ownerId);
       // Reply to the owner's own message when we know it, so the thread of conversation is visible.
@@ -107,13 +109,14 @@ async function forwardToBoss(message, text) {
   const files = await saveAttachments(message);
   // Where it was said and whom it answers: without this a message aimed at another bot
   // ("ต่อไปนี้มึง reply @พ่อใหญ่") reads like an order to พ่อใหญ่ (17 Dec 2026).
-  const where = message.guildId ? `ห้อง #${message.channel?.name || message.channelId}` : 'DM';
+  const where = message.guildId ? `ห้อง #${message.channel?.name || message.channelId} (channel_id ${message.channelId})` : 'DM';
   let full = text;
   if (message.reference?.messageId) {
     const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
     if (ref) {
-      const refWho = ref.author?.id === client.user.id ? 'พ่อใหญ่ (ข้อความของเราเอง)'
+      const refWho0 = ref.author?.id === client.user.id ? 'พ่อใหญ่ (ข้อความของเราเอง)'
         : `${ref.member?.displayName || ref.author?.globalName || ref.author?.username}${ref.author?.bot ? ' [บอท]' : ''}`;
+      const refWho = `${refWho0} (message_id ${ref.id})`;
       full = `[${where} · ตอบกลับข้อความของ ${refWho}]\n${text}\n\nข้อความที่ถูกตอบกลับ:\n${(ref.content || '(ไม่มีข้อความ)').slice(0, 1500)}`;
     }
   } else if (message.guildId) {
