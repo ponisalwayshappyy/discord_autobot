@@ -105,11 +105,19 @@ async function notifyOwner(message, text) {
 
 async function forwardToBoss(message, text) {
   const files = await saveAttachments(message);
+  // Where it was said and whom it answers: without this a message aimed at another bot
+  // ("ต่อไปนี้มึง reply @พ่อใหญ่") reads like an order to พ่อใหญ่ (17 Dec 2026).
+  const where = message.guildId ? `ห้อง #${message.channel?.name || message.channelId}` : 'DM';
   let full = text;
-  // A reply to one of our notifications: hand พ่อใหญ่ the original story too.
   if (message.reference?.messageId) {
     const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
-    if (ref?.author?.id === client.user.id) full = `${text}\n\nเรื่องต้นทาง (ข้อความที่เจ้าของตอบกลับ):\n${ref.content}`;
+    if (ref) {
+      const refWho = ref.author?.id === client.user.id ? 'พ่อใหญ่ (ข้อความของเราเอง)'
+        : `${ref.member?.displayName || ref.author?.globalName || ref.author?.username}${ref.author?.bot ? ' [บอท]' : ''}`;
+      full = `[${where} · ตอบกลับข้อความของ ${refWho}]\n${text}\n\nข้อความที่ถูกตอบกลับ:\n${(ref.content || '(ไม่มีข้อความ)').slice(0, 1500)}`;
+    }
+  } else if (message.guildId) {
+    full = `[${where}]\n${text}`;
   }
   if (files.length) full += `\n\nไฟล์แนบ (อ่านด้วย Read ได้เลย):\n${files.map((f) => `- ${f}`).join('\n')}`;
   if (!text && !files.length) return void (await message.reply('ใส่ข้อความด้วยคับ'));
