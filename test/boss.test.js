@@ -77,6 +77,14 @@ test('formatOutbox posts พ่อใหญ่\'s text as is, no ids; mentions t
   assert.equal(formatOutbox({ id: '7', text: 'ก\n👑 ข' }, '42').content, 'ก\nข', 'line breaks survive');
 });
 
+test('formatOutbox pings only the ids listed in mention_ids, never other <@id> in the text', () => {
+  const e = formatOutbox({ id: '8', text: '<@1570707669742784532> ดูหน่อย <@310659731201196032>', mention_ids: ['1570707669742784532', 'junk', 42] }, '42');
+  assert.deepEqual(e.allowedMentions.users, ['1570707669742784532']);
+  const both = formatOutbox({ id: '9', level: 'alert', text: 'x', mention_ids: ['1570707669742784532', '42'] }, '42');
+  assert.deepEqual(both.allowedMentions.users, ['42', '1570707669742784532']);
+  assert.deepEqual(formatOutbox({ id: '10', text: 'y', mention_ids: 'nope' }, '42').allowedMentions.users, []);
+});
+
 test('pumpOutbox posts new entries in order and advances the cursor only after a successful post', async () => {
   const dir = tmp();
   const file = path.join(dir, 'outbox.jsonl');

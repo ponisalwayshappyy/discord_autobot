@@ -79,9 +79,13 @@ export function formatOutbox(entry, ownerId) {
   const level = ['info', 'warn', 'alert'].includes(entry.level) ? entry.level : 'info';
   const tag = { info: '', warn: '**[เตือน]** ', alert: '**[ด่วน]** ' }[level];
   const mention = level === 'alert' && ownerId ? `<@${ownerId}> ` : '';
+  // mention_ids: users พ่อใหญ่ means to ping (written as <@id> in the text). Anything else in
+  // the text stays a silent mention, so a stray <@id> never pings someone by accident.
+  const extra = Array.isArray(entry.mention_ids) ? entry.mention_ids.map(String).filter((id) => /^\d{17,20}$/.test(id)) : [];
+  const users = [...new Set([...(mention ? [ownerId] : []), ...extra])];
   return {
     content: `${mention}${tag}${stripCrown(entry.text)}`,
-    allowedMentions: { users: mention ? [ownerId] : [], repliedUser: false },
+    allowedMentions: { users, repliedUser: false },
   };
 }
 
