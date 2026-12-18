@@ -1,4 +1,4 @@
-// Bridge to the "พ่อใหญ่" session in Claude Desktop through plain files (format: $BOSS_DIR/README.md).
+// Bridge to the "พ่อใหญ่" session in Claude Desktop through plain files (format: $BIGDADDY_DIR/README.md).
 //   inbox.jsonl   we append the owner's `!bigdaddy ...` commands; พ่อใหญ่ reads them (it owns inbox.cursor)
 //   outbox.jsonl  พ่อใหญ่ appends messages for the owner; we post them to Discord (we own outbox.cursor)
 // Nothing here runs through the bot's own Agent SDK.
@@ -8,11 +8,11 @@ import path from 'node:path';
 const PREFIX = /^!bigdaddy(?:\s+|$)/i;
 
 // Returns the command text for พ่อใหญ่, or null when the message is not meant for it.
-// In the boss channel every message counts; elsewhere only `!bigdaddy <text>`.
-export function parseBossCommand(content, { inBossChannel = false } = {}) {
+// In the bigdaddy channel every message counts; elsewhere only `!bigdaddy <text>`.
+export function parseBigdaddyCommand(content, { inBigdaddyChannel = false } = {}) {
   const text = String(content || '').trim();
   if (PREFIX.test(text)) return text.replace(PREFIX, '').trim();
-  if (inBossChannel && text && !text.startsWith('!')) return text;
+  if (inBigdaddyChannel && text && !text.startsWith('!')) return text;
   return null;
 }
 
@@ -97,7 +97,7 @@ export async function pumpOutbox(dir, post, log = console) {
   for (const line of skipped) {
     if (reported.has(line)) continue;
     reported.add(line);
-    log.error(`boss outbox: skipped unreadable line: ${line.slice(0, 200)}`);
+    log.error(`bigdaddy outbox: skipped unreadable line: ${line.slice(0, 200)}`);
   }
   let sent = 0;
   for (const entry of entries) {
@@ -116,7 +116,7 @@ export function startOutboxPoller({ dir, intervalMs, post, log = console }) {
     try {
       await pumpOutbox(dir, post, log);
     } catch (err) {
-      log.error(`boss outbox: ${err.message}`);
+      log.error(`bigdaddy outbox: ${err.message}`);
     } finally {
       busy = false;
     }

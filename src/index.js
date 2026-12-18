@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { config, assertDiscordConfig } from './config.js';
 import { chunk } from './text.js';
-import { appendInbox, formatOutbox, startOutboxPoller } from './boss.js';
+import { appendInbox, formatOutbox, startOutboxPoller } from './bigdaddy.js';
 import { routeMessage, makeBotGate } from './route.js';
 
 assertDiscordConfig();
@@ -31,7 +31,7 @@ const HELP = [
 // ---------- attachments (owner's files for พ่อใหญ่) ----------
 async function saveAttachments(message) {
   if (!message.attachments.size) return [];
-  const dir = path.join(config.dataDir, 'attachments', 'boss');
+  const dir = path.join(config.dataDir, 'attachments', 'bigdaddy');
   fs.mkdirSync(dir, { recursive: true });
   const saved = [];
   for (const a of message.attachments.values()) {
@@ -45,8 +45,11 @@ async function saveAttachments(message) {
 }
 
 // ---------- where พ่อใหญ่'s replies go ----------
-// By reply_to → the channel the command came from; else BOSS_CHANNEL_ID; else the owner's DM.
-const routesFile = path.join(config.dataDir, 'boss-routes.json');
+// By reply_to → the channel the command came from; else BIGDADDY_CHANNEL_ID; else the owner's DM.
+const routesFile = path.join(config.dataDir, 'bigdaddy-routes.json');
+// Before 2026-12-18 the file was boss-routes.json: carry it over once, so replies to older commands still find their channel.
+const oldRoutesFile = path.join(config.dataDir, 'boss-routes.json');
+if (!fs.existsSync(routesFile) && fs.existsSync(oldRoutesFile)) fs.renameSync(oldRoutesFile, routesFile);
 function loadRoutes() {
   try { return JSON.parse(fs.readFileSync(routesFile, 'utf8')); } catch { return { byInboxId: {} }; }
 }
@@ -63,14 +66,14 @@ async function ownerDM() {
   return (await client.users.fetch(config.ownerId)).createDM();
 }
 
-function startBossBridge() {
+function startBigdaddyBridge() {
   startOutboxPoller({
-    dir: config.bossDir,
-    intervalMs: config.bossPollSec * 1000,
+    dir: config.bigdaddyDir,
+    intervalMs: config.bigdaddyPollSec * 1000,
     post: async (entry) => {
       // channel_id lets พ่อใหญ่ reply to any message it was shown (e.g. a teammate's handoff
       // that tagged the owner), not only to lines that came through the inbox.
-      const target = (entry.reply_to && (entry.channel_id || loadRoutes().byInboxId[entry.reply_to])) || config.bossChannelId;
+      const target = (entry.reply_to && (entry.channel_id || loadRoutes().byInboxId[entry.reply_to])) || config.bigdaddyChannelId;
       const ch = target ? await client.channels.fetch(target) : await ownerDM();
       const msg = formatOutbox(entry, config.ownerId);
       // Reply to the owner's own message when we know it, so the thread of conversation is visible.
@@ -84,7 +87,7 @@ function startBossBridge() {
       }
     },
   });
-  console.log(`boss bridge: ${config.bossDir} every ${config.bossPollSec}s`);
+  console.log(`bigdaddy bridge: ${config.bigdaddyDir} every ${config.bigdaddyPollSec}s`);
 }
 
 // ---------- handlers ----------
@@ -105,7 +108,7 @@ async function notifyOwner(message, text) {
   await message.react('👀').catch(() => {});
 }
 
-async function forwardToBoss(message, text) {
+async function forwardToBigdaddy(message, text) {
   const files = await saveAttachments(message);
   // Where it was said and whom it answers: without this a message aimed at another bot
   // ("ต่อไปนี้มึง reply @พ่อใหญ่") reads like an order to พ่อใหญ่ (17 Dec 2026).
@@ -124,7 +127,7 @@ async function forwardToBoss(message, text) {
   }
   if (files.length) full += `\n\nไฟล์แนบ (อ่านด้วย Read ได้เลย):\n${files.map((f) => `- ${f}`).join('\n')}`;
   if (!text && !files.length) return void (await message.reply('ใส่ข้อความด้วยคับ'));
-  appendInbox(config.bossDir, { id: message.id, from: message.author.id, text: full });
+  appendInbox(config.bigdaddyDir, { id: message.id, from: message.author.id, text: full });
   rememberRoute(message.id, message.channelId);
   await message.react('📨').catch(() => {});
 }
@@ -143,7 +146,7 @@ client.on('messageCreate', async (message) => {
       mentioned: message.mentions.users.has(client.user.id),
       repliedToMe: message.mentions.repliedUser?.id === client.user.id,
       inScope: message.guildId === config.guildId,
-      inBossChannel: Boolean(config.bossChannelId) && message.channelId === config.bossChannelId,
+      inBigdaddyChannel: Boolean(config.bigdaddyChannelId) && message.channelId === config.bigdaddyChannelId,
     });
     if (route.kind === 'ignore') return;
     if (route.kind === 'bot') {
@@ -152,16 +155,16 @@ client.on('messageCreate', async (message) => {
       if (!route.text && !message.attachments.size) return;
       if (!botGate(message.author.id)) return void console.warn(`bot ${message.author.id} over its limit; dropped ${message.id}`);
       const who = message.member?.displayName || message.author.globalName || message.author.username;
-      return void (await forwardToBoss(message, `[แท็กจาก ${who} [บอท] (ไม่ใช่เจ้าของ) ใน #${message.channel?.name || message.channelId}]\n${route.text || '(ไม่มีข้อความ มีแต่ไฟล์แนบ)'}`));
+      return void (await forwardToBigdaddy(message, `[แท็กจาก ${who} [บอท] (ไม่ใช่เจ้าของ) ใน #${message.channel?.name || message.channelId}]\n${route.text || '(ไม่มีข้อความ มีแต่ไฟล์แนบ)'}`));
     }
     if (route.kind === 'help') return void (await message.reply(HELP));
     if (route.kind === 'notify') {
       await notifyOwner(message, route.text);
       // Someone else's tag is a request for พ่อใหญ่ too, clearly marked as not from the owner.
       const who = message.member?.displayName || message.author.globalName || message.author.username;
-      return void (await forwardToBoss(message, `[แท็กจาก ${who} (ไม่ใช่เจ้าของ) ใน #${message.channel?.name || message.channelId}]\n${route.text}`));
+      return void (await forwardToBigdaddy(message, `[แท็กจาก ${who} (ไม่ใช่เจ้าของ) ใน #${message.channel?.name || message.channelId}]\n${route.text}`));
     }
-    if (route.kind === 'boss') return void (await forwardToBoss(message, route.text));
+    if (route.kind === 'bigdaddy') return void (await forwardToBigdaddy(message, route.text));
   } catch (err) {
     console.error('messageCreate failed:', err);
     if (message.author.id === config.ownerId) message.reply(`พังตอนรับข้อความ: ${err.message}`.slice(0, 1900)).catch(() => {});
@@ -172,7 +175,7 @@ client.once('clientReady', async () => {
   const guild = await client.guilds.fetch(config.guildId).catch(() => null);
   if (!guild) console.error(`GUILD_ID ${config.guildId} is not a server the bot is in`);
   console.log(`logged in as ${client.user.tag}; server ${guild?.name || config.guildId}; relay only`);
-  startBossBridge();
+  startBigdaddyBridge();
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

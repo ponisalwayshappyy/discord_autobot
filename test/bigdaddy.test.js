@@ -3,21 +3,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseBossCommand, appendInbox, readOutboxSince, formatOutbox, pumpOutbox, writeCursor } from '../src/boss.js';
+import { parseBigdaddyCommand, appendInbox, readOutboxSince, formatOutbox, pumpOutbox, writeCursor } from '../src/bigdaddy.js';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'boss-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bigdaddy-'));
 const outLine = (o) => `${JSON.stringify(o)}\n`;
 const quiet = { error() {} };
 
-test('parseBossCommand: !bigdaddy prefix anywhere, plain text only in the boss channel', () => {
-  assert.equal(parseBossCommand('!bigdaddy เช็ค session ที่ค้าง'), 'เช็ค session ที่ค้าง');
-  assert.equal(parseBossCommand('  !BIGDADDY   hello '), 'hello');
-  assert.equal(parseBossCommand('!bigdaddy'), '');
-  assert.equal(parseBossCommand('!bigdaddyy hi'), null);
-  assert.equal(parseBossCommand('tttc-ocr-lcmd: แก้บั๊ก'), null);
-  assert.equal(parseBossCommand('สรุปงานวันนี้', { inBossChannel: true }), 'สรุปงานวันนี้');
-  assert.equal(parseBossCommand('!help', { inBossChannel: true }), null);
-  assert.equal(parseBossCommand('', { inBossChannel: true }), null);
+test('parseBigdaddyCommand: !bigdaddy prefix anywhere, plain text only in the bigdaddy channel', () => {
+  assert.equal(parseBigdaddyCommand('!bigdaddy เช็ค session ที่ค้าง'), 'เช็ค session ที่ค้าง');
+  assert.equal(parseBigdaddyCommand('  !BIGDADDY   hello '), 'hello');
+  assert.equal(parseBigdaddyCommand('!bigdaddy'), '');
+  assert.equal(parseBigdaddyCommand('!bigdaddyy hi'), null);
+  assert.equal(parseBigdaddyCommand('tttc-ocr-lcmd: แก้บั๊ก'), null);
+  assert.equal(parseBigdaddyCommand('สรุปงานวันนี้', { inBigdaddyChannel: true }), 'สรุปงานวันนี้');
+  assert.equal(parseBigdaddyCommand('!help', { inBigdaddyChannel: true }), null);
+  assert.equal(parseBigdaddyCommand('', { inBigdaddyChannel: true }), null);
 });
 
 test('appendInbox writes one JSON line per command in the documented format', () => {

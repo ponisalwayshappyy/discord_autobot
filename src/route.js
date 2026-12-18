@@ -3,16 +3,16 @@
 //   - anyone else @mentioning the bot in the server → notify the owner by DM (index.js also queues it for พ่อใหญ่)
 //   - the owner's DMs, `!bigdaddy <text>`, or the owner @mentioning the bot → a command for พ่อใหญ่
 // Everything else is ignored, so team chat in shared channels is untouched.
-import { parseBossCommand } from './boss.js';
+import { parseBigdaddyCommand } from './bigdaddy.js';
 
 export function stripMention(content, botId) {
   return String(content || '').replace(new RegExp(`<@!?${botId}>`, 'g'), ' ').replace(/[ \t]+/g, ' ').trim();
 }
 
-// Returns { kind: 'ignore' | 'help' | 'notify' | 'boss' | 'bot', text }.
+// Returns { kind: 'ignore' | 'help' | 'notify' | 'bigdaddy' | 'bot', text }.
 //   'bot' = another bot talking to พ่อใหญ่ (work or small talk, the owner 18 Dec 2026): queued for
 //   พ่อใหญ่ only, never answered automatically, so two bots can't loop on their own.
-export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = false, isDM = false, mentioned = false, repliedToMe = false, inScope = false, inBossChannel = false }) {
+export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = false, isDM = false, mentioned = false, repliedToMe = false, inScope = false, inBigdaddyChannel = false }) {
   if (isSelf) return { kind: 'ignore' };
   const raw = String(content || '').trim();
   const text = mentioned ? stripMention(raw, botId) : raw;
@@ -25,16 +25,16 @@ export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = 
   if (isDM) {
     if (!isOwner) return { kind: 'ignore' };
     if (text === '!help') return { kind: 'help' };
-    const boss = parseBossCommand(text);
-    return { kind: 'boss', text: boss ?? text };
+    const bd = parseBigdaddyCommand(text);
+    return { kind: 'bigdaddy', text: bd ?? text };
   }
   if (!inScope) return { kind: 'ignore' };
   if (!isOwner) return mentioned ? { kind: 'notify', text } : { kind: 'ignore' };
 
   if (text === '!help') return { kind: 'help' };
-  const boss = parseBossCommand(text, { inBossChannel });
-  if (boss !== null) return { kind: 'boss', text: boss };
-  if (mentioned) return { kind: 'boss', text };
+  const bd = parseBigdaddyCommand(text, { inBigdaddyChannel });
+  if (bd !== null) return { kind: 'bigdaddy', text: bd };
+  if (mentioned) return { kind: 'bigdaddy', text };
   return { kind: 'ignore' };
 }
 

@@ -33,12 +33,13 @@ export const config = {
 
   dataDir: process.env.DATA_DIR || path.join(ROOT, 'data'),
 
-  // File bridge to the "พ่อใหญ่" session in Claude Desktop (format: $BOSS_DIR/README.md).
-  bossDir: process.env.BOSS_DIR || path.join(os.homedir(), '.claude', 'boss'),
+  // File bridge to the "พ่อใหญ่" session in Claude Desktop (format: $BIGDADDY_DIR/README.md).
+  // BIGDADDY_* is the name since 2026-12-18 (the owner renamed boss → bigdaddy); BOSS_* still works.
+  bigdaddyDir: process.env.BIGDADDY_DIR || process.env.BOSS_DIR || path.join(os.homedir(), '.claude', 'bigdaddy'),
   // Optional channel where every owner message goes to พ่อใหญ่ (no `!bigdaddy` needed); replies without a
   // known origin land there too. Empty = they go to the owner's DM.
-  bossChannelId: process.env.BOSS_CHANNEL_ID || '',
-  bossPollSec: num('BOSS_POLL_SEC', 20),
+  bigdaddyChannelId: process.env.BIGDADDY_CHANNEL_ID || process.env.BOSS_CHANNEL_ID || '',
+  bigdaddyPollSec: num(process.env.BIGDADDY_POLL_SEC ? 'BIGDADDY_POLL_SEC' : 'BOSS_POLL_SEC', 20),
 };
 
 export function assertDiscordConfig() {
