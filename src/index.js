@@ -9,7 +9,7 @@ import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { config, assertDiscordConfig } from './config.js';
 import { chunk } from './text.js';
 import { appendInbox, formatOutbox, startOutboxPoller } from './bigdaddy.js';
-import { routeMessage, makeBotGate } from './route.js';
+import { routeMessage, makeBotGate, mentionsMe } from './route.js';
 
 assertDiscordConfig();
 
@@ -137,14 +137,21 @@ const botGate = makeBotGate();
 client.on('messageCreate', async (message) => {
   try {
     const isDM = !message.guildId;
+    // A reply with its ping switched off leaves repliedUser empty: look at the replied message itself
+    // (bots only, the one case where a reply alone counts).
+    let repliedToMe = message.mentions.repliedUser?.id === client.user.id;
+    if (!repliedToMe && message.author.bot && message.reference?.messageId && message.guildId === config.guildId) {
+      const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
+      repliedToMe = ref?.author?.id === client.user.id;
+    }
     const route = routeMessage(message.content, {
       botId: client.user.id,
       isOwner: message.author.id === config.ownerId,
       isBot: message.author.bot,
       isSelf: message.author.id === client.user.id,
       isDM,
-      mentioned: message.mentions.users.has(client.user.id),
-      repliedToMe: message.mentions.repliedUser?.id === client.user.id,
+      mentioned: mentionsMe(message.content, message.mentions.users, client.user.id),
+      repliedToMe,
       inScope: message.guildId === config.guildId,
       inBigdaddyChannel: Boolean(config.bigdaddyChannelId) && message.channelId === config.bigdaddyChannelId,
     });

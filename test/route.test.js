@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeMessage, stripMention, makeBotGate } from '../src/route.js';
+import { routeMessage, stripMention, makeBotGate, mentionsMe } from '../src/route.js';
 
 const BOT = '999';
 const owner = (content, o = {}) => routeMessage(content, { botId: BOT, isOwner: true, inScope: true, ...o });
@@ -54,4 +54,14 @@ test('a looping bot is cut off after the limit, per bot, and let in again later'
   assert.equal(gate('b'), true, 'another bot has its own count');
   t = 1500;
   assert.equal(gate('a'), true);
+});
+
+test('a tag counts even when the sender switched pings off (Vee, 18 Dec 2026)', () => {
+  const BOTID = '1463450763031351456';
+  const vee = `<@${BOTID}> แจ้งเคสให้พี่ปอนด์ครับ bofiq prod ส่งเมลเตือนตอน 16:26`;
+  assert.equal(mentionsMe(vee, new Map(), BOTID), true, 'text holds the tag, mention list empty');
+  assert.equal(mentionsMe(`<@!${BOTID}> hi`, [], BOTID), true, 'old nickname form');
+  assert.equal(mentionsMe('hi', new Map([[BOTID, {}]]), BOTID), true, 'mention list alone');
+  assert.equal(mentionsMe('พ่อใหญ่ hi', [], BOTID), false, 'the name in plain text is not a tag');
+  assert.equal(mentionsMe(`<@${BOTID}0> hi`, [], BOTID), false, 'a longer id is someone else');
 });

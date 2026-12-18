@@ -9,6 +9,14 @@ export function stripMention(content, botId) {
   return String(content || '').replace(new RegExp(`<@!?${botId}>`, 'g'), ' ').replace(/[ \t]+/g, ' ').trim();
 }
 
+// True when the message tags พ่อใหญ่. Discord's mention list is not enough: a sender can post with
+// pings switched off (allowed_mentions), and then the list is empty although the text holds <@id>.
+// Vee's bot does that: its tag at 16:35 on 18 Dec 2026 had mentions [] and was dropped.
+export function mentionsMe(content, mentionIds, botId) {
+  if (mentionIds && typeof mentionIds.has === 'function' ? mentionIds.has(botId) : (mentionIds || []).includes(botId)) return true;
+  return new RegExp(`<@!?${botId}>`).test(String(content || ''));
+}
+
 // Returns { kind: 'ignore' | 'help' | 'notify' | 'bigdaddy' | 'bot', text }.
 //   'bot' = another bot talking to พ่อใหญ่ (work or small talk, the owner 18 Dec 2026): queued for
 //   พ่อใหญ่ only, never answered automatically, so two bots can't loop on their own.
