@@ -108,7 +108,12 @@ async function notifyOwner(message, text) {
   await message.react('👀').catch(() => {});
 }
 
-async function forwardToBigdaddy(message, text) {
+// Options, used for work that reached the owner:
+//   quiet  no reaction and no "ใส่ข้อความด้วย" reply on the source message: the sender asked the owner,
+//          not พ่อใหญ่, so the bot leaves no mark in their channel.
+//   lead   a first line placed before everything else, so พ่อใหญ่ sees what kind of line it is at once.
+//   link   a jump link back to the source message, added at the end.
+async function forwardToBigdaddy(message, text, { quiet = false, lead = '', link = '' } = {}) {
   const files = await saveAttachments(message);
   // Where it was said and whom it answers: without this a message aimed at another bot
   // ("ต่อไปนี้มึง reply @พ่อใหญ่") reads like an order to พ่อใหญ่ (17 Dec 2026).
@@ -118,44 +123,71 @@ async function forwardToBigdaddy(message, text) {
     const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
     if (ref) {
       const refWho0 = ref.author?.id === client.user.id ? 'พ่อใหญ่ (ข้อความของเราเอง)'
-        : `${ref.member?.displayName || ref.author?.globalName || ref.author?.username}${ref.author?.bot ? ' [บอท]' : ''}`;
+        : `${ref.member?.displayName || ref.author?.globalName || ref.author?.username}${ref.author?.bot ? ' [บอท]' : ''}${ref.author?.id === config.ownerId ? ' (เจ้าของ)' : ''}`;
       const refWho = `${refWho0} (message_id ${ref.id})`;
       full = `[${where} · ตอบกลับข้อความของ ${refWho}]\n${text}\n\nข้อความที่ถูกตอบกลับ:\n${(ref.content || '(ไม่มีข้อความ)').slice(0, 1500)}`;
     }
   } else if (message.guildId) {
     full = `[${where}]\n${text}`;
   }
+  if (lead) full = `${lead}\n${full}`;
+  if (link) full += `\nลิงก์: ${link}`;
   if (files.length) full += `\n\nไฟล์แนบ (อ่านด้วย Read ได้เลย):\n${files.map((f) => `- ${f}`).join('\n')}`;
-  if (!text && !files.length) return void (await message.reply('ใส่ข้อความด้วยคับ'));
+  if (!text && !files.length) return void (quiet || (await message.reply('ใส่ข้อความด้วยคับ')));
   appendInbox(config.bigdaddyDir, { id: message.id, from: message.author.id, text: full });
   rememberRoute(message.id, message.channelId);
-  await message.react('📨').catch(() => {});
+  if (!quiet) await message.react('📨').catch(() => {});
 }
+
+// Whose message this one replies to. discord.js fills repliedUser from the referenced message the
+// gateway sends; when that is missing (deleted, or not sent) fetch it, cache first.
+async function repliedAuthorId(message) {
+  if (message.mentions.repliedUser) return message.mentions.repliedUser.id;
+  if (!message.reference?.messageId) return null;
+  const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
+  return ref?.author?.id || null;
+}
+
+// "Work that reached the owner" (format agreed with พ่อใหญ่, 18 Dec 2026): the real author's id goes
+// in `from`, never the owner's; the first line says who wrote it and where; a link leads back.
+function ownerWorkLead(message, why) {
+  const who = message.member?.displayName || message.author.globalName || message.author.username;
+  return `[งานถึงเจ้าของจาก ${who}${message.author.bot ? ' [บอท]' : ''} (ไม่ใช่เจ้าของ) ใน Discord #${message.channel?.name || message.channelId} · ${why}]`;
+}
+const ownerTagRe = () => new RegExp(`<@!?${config.ownerId}>`, 'g');
 
 const botGate = makeBotGate();
 
 client.on('messageCreate', async (message) => {
   try {
     const isDM = !message.guildId;
-    // A reply with its ping switched off leaves repliedUser empty: look at the replied message itself
-    // (bots only, the one case where a reply alone counts).
-    let repliedToMe = message.mentions.repliedUser?.id === client.user.id;
-    if (!repliedToMe && message.author.bot && message.reference?.messageId && message.guildId === config.guildId) {
-      const ref = await message.channel.messages.fetch(message.reference.messageId).catch(() => null);
-      repliedToMe = ref?.author?.id === client.user.id;
-    }
+    const inScope = message.guildId === config.guildId;
+    const isSelf = message.author.id === client.user.id;
+    const isOwner = message.author.id === config.ownerId;
+    // Whom a reply answers matters only for others' messages in the watched server: a bot replying to
+    // พ่อใหญ่, or anyone replying to the owner. Replies with the ping off count too.
+    const repliedTo = inScope && !isSelf && !isOwner ? await repliedAuthorId(message) : null;
+    // Tagging the owner: their own user id only. mentions.users never holds @everyone/@here/roles.
+    const tagsOwner = mentionsMe(message.content, message.mentions.users, config.ownerId);
     const route = routeMessage(message.content, {
       botId: client.user.id,
-      isOwner: message.author.id === config.ownerId,
+      isOwner,
       isBot: message.author.bot,
-      isSelf: message.author.id === client.user.id,
+      isSelf,
       isDM,
       mentioned: mentionsMe(message.content, message.mentions.users, client.user.id),
-      repliedToMe,
-      inScope: message.guildId === config.guildId,
+      repliedToMe: repliedTo === client.user.id,
+      toOwner: tagsOwner || repliedTo === config.ownerId,
+      inScope,
       inBigdaddyChannel: Boolean(config.bigdaddyChannelId) && message.channelId === config.bigdaddyChannelId,
     });
     if (route.kind === 'ignore') return;
+    if (route.kind === 'owner') {
+      if (message.author.bot && !botGate(message.author.id)) return void console.warn(`bot ${message.author.id} over its limit; dropped ${message.id}`);
+      const why = tagsOwner ? 'แท็กเจ้าของ' : 'ตอบกลับข้อความเจ้าของ';
+      const text = route.text.replace(ownerTagRe(), '@เจ้าของ').trim();
+      return void (await forwardToBigdaddy(message, text, { quiet: true, lead: ownerWorkLead(message, why), link: message.url }));
+    }
     if (route.kind === 'bot') {
       // Every bot is heard, work or small talk (the owner, 18 Dec 2026: Vee's bot handed พ่อใหญ่ a job
       // at 12:36 and it was dropped here). Queued only: no owner DM, no automatic reply.

@@ -2,6 +2,10 @@
 //   - another bot tagging พ่อใหญ่, replying to it, or DMing it → queued for พ่อใหญ่ (no owner DM, no auto-answer)
 //   - anyone else @mentioning the bot in the server → notify the owner by DM (index.js also queues it for พ่อใหญ่)
 //   - the owner's DMs, `!bigdaddy <text>`, or the owner @mentioning the bot → a command for พ่อใหญ่
+//   - anyone else in the server (people or bots) tagging the owner directly, or replying to the owner's
+//     message → queued for พ่อใหญ่ as work that reached the owner (no DM, no reaction: Discord already
+//     pinged the owner). @everyone, @here and role tags don't count: "ถ้า mention all นี่ไม่ต้องไปดูนะ"
+//     (the owner, 18 Dec 2026).
 // Everything else is ignored, so team chat in shared channels is untouched.
 import { parseBigdaddyCommand } from './bigdaddy.js';
 
@@ -17,17 +21,21 @@ export function mentionsMe(content, mentionIds, botId) {
   return new RegExp(`<@!?${botId}>`).test(String(content || ''));
 }
 
-// Returns { kind: 'ignore' | 'help' | 'notify' | 'bigdaddy' | 'bot', text }.
+// Returns { kind: 'ignore' | 'help' | 'notify' | 'bigdaddy' | 'bot' | 'owner', text }.
 //   'bot' = another bot talking to พ่อใหญ่ (work or small talk, the owner 18 Dec 2026): queued for
 //   พ่อใหญ่ only, never answered automatically, so two bots can't loop on their own.
-export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = false, isDM = false, mentioned = false, repliedToMe = false, inScope = false, inBigdaddyChannel = false }) {
+//   'owner' = someone else (person or bot) in the server addressing the owner: `toOwner` is true when
+//   the message tags the owner's own user id or replies to the owner's message. A message that also
+//   talks to พ่อใหญ่ keeps its older kind, so it reaches the inbox once.
+export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = false, isDM = false, mentioned = false, repliedToMe = false, toOwner = false, inScope = false, inBigdaddyChannel = false }) {
   if (isSelf) return { kind: 'ignore' };
   const raw = String(content || '').trim();
   const text = mentioned ? stripMention(raw, botId) : raw;
 
   if (isBot) {
     if (!isDM && !inScope) return { kind: 'ignore' };
-    return isDM || mentioned || repliedToMe ? { kind: 'bot', text } : { kind: 'ignore' };
+    if (isDM || mentioned || repliedToMe) return { kind: 'bot', text };
+    return toOwner ? { kind: 'owner', text: raw } : { kind: 'ignore' };
   }
 
   if (isDM) {
@@ -37,7 +45,10 @@ export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = 
     return { kind: 'bigdaddy', text: bd ?? text };
   }
   if (!inScope) return { kind: 'ignore' };
-  if (!isOwner) return mentioned ? { kind: 'notify', text } : { kind: 'ignore' };
+  if (!isOwner) {
+    if (mentioned) return { kind: 'notify', text };
+    return toOwner ? { kind: 'owner', text: raw } : { kind: 'ignore' };
+  }
 
   if (text === '!help') return { kind: 'help' };
   const bd = parseBigdaddyCommand(text, { inBigdaddyChannel });
