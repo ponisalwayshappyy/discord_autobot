@@ -9,7 +9,7 @@ import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { config, assertDiscordConfig } from './config.js';
 import { chunk } from './text.js';
 import { appendInbox, formatOutbox, startOutboxPoller } from './boss.js';
-import { routeMessage } from './route.js';
+import { routeMessage, makeBotGate } from './route.js';
 
 assertDiscordConfig();
 
@@ -129,19 +129,31 @@ async function forwardToBoss(message, text) {
   await message.react('📨').catch(() => {});
 }
 
+const botGate = makeBotGate();
+
 client.on('messageCreate', async (message) => {
   try {
-    if (message.author.bot) return;
     const isDM = !message.guildId;
     const route = routeMessage(message.content, {
       botId: client.user.id,
       isOwner: message.author.id === config.ownerId,
+      isBot: message.author.bot,
+      isSelf: message.author.id === client.user.id,
       isDM,
       mentioned: message.mentions.users.has(client.user.id),
+      repliedToMe: message.mentions.repliedUser?.id === client.user.id,
       inScope: message.guildId === config.guildId,
       inBossChannel: Boolean(config.bossChannelId) && message.channelId === config.bossChannelId,
     });
     if (route.kind === 'ignore') return;
+    if (route.kind === 'bot') {
+      // Every bot is heard, work or small talk (the owner, 18 Dec 2026: Vee's bot handed พ่อใหญ่ a job
+      // at 12:36 and it was dropped here). Queued only: no owner DM, no automatic reply.
+      if (!route.text && !message.attachments.size) return;
+      if (!botGate(message.author.id)) return void console.warn(`bot ${message.author.id} over its limit; dropped ${message.id}`);
+      const who = message.member?.displayName || message.author.globalName || message.author.username;
+      return void (await forwardToBoss(message, `[แท็กจาก ${who} [บอท] (ไม่ใช่เจ้าของ) ใน #${message.channel?.name || message.channelId}]\n${route.text || '(ไม่มีข้อความ มีแต่ไฟล์แนบ)'}`));
+    }
     if (route.kind === 'help') return void (await message.reply(HELP));
     if (route.kind === 'notify') {
       await notifyOwner(message, route.text);

@@ -1,4 +1,5 @@
 // Decides what a Discord message means. The bot is a relay, it never runs work itself:
+//   - another bot tagging พ่อใหญ่, replying to it, or DMing it → queued for พ่อใหญ่ (no owner DM, no auto-answer)
 //   - anyone else @mentioning the bot in the server → notify the owner by DM (index.js also queues it for พ่อใหญ่)
 //   - the owner's DMs, `!bigdaddy <text>`, or the owner @mentioning the bot → a command for พ่อใหญ่
 // Everything else is ignored, so team chat in shared channels is untouched.
@@ -8,10 +9,18 @@ export function stripMention(content, botId) {
   return String(content || '').replace(new RegExp(`<@!?${botId}>`, 'g'), ' ').replace(/[ \t]+/g, ' ').trim();
 }
 
-// Returns { kind: 'ignore' | 'help' | 'notify' | 'boss', text }.
-export function routeMessage(content, { botId, isOwner, isDM = false, mentioned = false, inScope = false, inBossChannel = false }) {
+// Returns { kind: 'ignore' | 'help' | 'notify' | 'boss' | 'bot', text }.
+//   'bot' = another bot talking to พ่อใหญ่ (work or small talk, the owner 18 Dec 2026): queued for
+//   พ่อใหญ่ only, never answered automatically, so two bots can't loop on their own.
+export function routeMessage(content, { botId, isOwner, isBot = false, isSelf = false, isDM = false, mentioned = false, repliedToMe = false, inScope = false, inBossChannel = false }) {
+  if (isSelf) return { kind: 'ignore' };
   const raw = String(content || '').trim();
   const text = mentioned ? stripMention(raw, botId) : raw;
+
+  if (isBot) {
+    if (!isDM && !inScope) return { kind: 'ignore' };
+    return isDM || mentioned || repliedToMe ? { kind: 'bot', text } : { kind: 'ignore' };
+  }
 
   if (isDM) {
     if (!isOwner) return { kind: 'ignore' };
@@ -27,4 +36,17 @@ export function routeMessage(content, { botId, isOwner, isDM = false, mentioned 
   if (boss !== null) return { kind: 'boss', text: boss };
   if (mentioned) return { kind: 'boss', text };
   return { kind: 'ignore' };
+}
+
+// A bot stuck in a loop must not flood พ่อใหญ่'s inbox: at most `max` forwards per bot per window.
+export function makeBotGate({ max = 30, windowMs = 10 * 60 * 1000, now = () => Date.now() } = {}) {
+  const seen = new Map();
+  return (id) => {
+    const t = now();
+    const recent = (seen.get(id) || []).filter((x) => t - x < windowMs);
+    const ok = recent.length < max;
+    if (ok) recent.push(t);
+    seen.set(id, recent);
+    return ok;
+  };
 }
